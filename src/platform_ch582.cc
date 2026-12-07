@@ -88,3 +88,7 @@ extern "C" void reset_to_bootloader() {
     sys_safe_access_disable();
     while (1) {}
 }
+
+extern "C" void do_queue_out_report(const uint8_t* report, uint16_t len, uint8_t report_id, uint8_t dev_addr, uint8_t interface) {
+    (void)report; (void)len; (void)report_id; (void)dev_addr; (void)interface;
+}

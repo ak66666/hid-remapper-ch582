@@ -37,7 +37,6 @@ REMAPPER_SRCS = \
 	$(REMAPPER_DIR)/descriptor_parser.cc \
 	$(REMAPPER_DIR)/config.cc \
 	$(REMAPPER_DIR)/our_descriptor.cc \
-	$(REMAPPER_DIR)/out_report.cc \
 	$(REMAPPER_DIR)/interval_override.cc
 
 # Local CH582F Port Sources
