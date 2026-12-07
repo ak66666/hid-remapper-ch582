@@ -24,7 +24,9 @@ jobs:
 
       - name: Fetch WCH CH583/CH582 EVT SDK
         run: |
-          git clone --depth 1 https://github.com sdk/ch583
+          HOST="github.com"
+          REPO="openwch/ch583.git"
+          git clone --depth 1 "https://${HOST}/${REPO}" sdk/ch583
 
       - name: Compile firmware
         run: make -j$(nproc)
