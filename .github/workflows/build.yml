@@ -17,16 +17,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install build dependencies
+      - name: Install build dependencies and RISC-V GCC
         run: |
           sudo apt-get update
-          sudo apt-get install -y make wget unzip
-
-      - name: Install xPack RISC-V Embedded GCC
-        run: |
-          wget -q https://github.com
-          tar -xzf xpack-riscv-none-elf-gcc-13.2.0-2-linux-x64.tar.gz
-          echo "$PWD/xpack-riscv-none-elf-gcc-13.2.0-2/bin" >> $GITHUB_PATH
+          sudo apt-get install -y make git gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf libnewlib-dev picolibc-riscv64-unknown-elf
 
       - name: Fetch WCH CH583/CH582 EVT SDK
         run: |
