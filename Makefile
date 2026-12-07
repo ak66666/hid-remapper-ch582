@@ -14,7 +14,7 @@ MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-re
 
 INCLUDES = \
 	-Isrc \
-	-I$(REMAPPER_DIR) \
+	$(addprefix -I,$(shell find $(REMAPPER_DIR) -type d)) \
 	-I$(SDK_DIR)/StdPeriphDriver/inc \
 	-I$(SDK_DIR)/RVMSIS
 
@@ -29,7 +29,7 @@ LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -
 ASM_SRCS = $(SDK_DIR)/Startup/startup_CH583.S
 C_SRCS = $(wildcard $(SDK_DIR)/StdPeriphDriver/*.c)
 
-ALL_REMAPPER_SRCS := $(shell find $(REMAPPER_DIR) -name '*.cc')
+ALL_REMAPPER_SRCS := $(shell grep -RL -E 'hardware/|pico/|tusb\.h' $(REMAPPER_DIR) --include='*.cc')
 REMAPPER_SRCS := $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc $(REMAPPER_DIR)/usb_descriptors.cc, $(ALL_REMAPPER_SRCS))
 
 PORT_SRCS = $(wildcard src/*.cc)
