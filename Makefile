@@ -22,7 +22,7 @@ INCLUDES = \
 
 DEFS = -DCH58x -DDEBUG=0
 
-CFLAGS = $(MCU_FLAGS) $(INCLUDES) $(DEFS) -Os -Wall
+CFLAGS = $(MCU_FLAGS) $(INCLUDES) $(DEFS) -Os -Wall -include stddef.h -Wno-attributes
 CXXFLAGS = $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti
 ASFLAGS = $(MCU_FLAGS) -x assembler-with-cpp
 

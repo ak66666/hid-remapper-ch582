@@ -80,7 +80,7 @@ void usb2_device_poll() {
     // Periodic housekeeping if needed
 }
 
-extern "C" __attribute__((interrupt("WCH-Interrupt-fast"))) void USB2_IRQHandler(void) {
+extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
     uint8_t int_fg = R8_USB2_INT_FG;
     uint8_t int_st = R8_USB2_INT_ST;
 
