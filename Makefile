@@ -1,4 +1,4 @@
-PREFIX = riscv64-unknown-elf-
+PREFIX = riscv-none-elf-
 CC = $(PREFIX)gcc
 CXX = $(PREFIX)g++
 OBJCOPY = $(PREFIX)objcopy
@@ -10,7 +10,7 @@ TARGET = $(BUILD_DIR)/hid-remapper-ch582f
 SDK_DIR = sdk/ch583/EVT/EXAM/SRC
 REMAPPER_DIR = external/hid-remapper/firmware/src
 
-MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-restore -fno-common -ffunction-sections -fdata-sections --specs=picolibc.specs
+MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-restore -fno-common -ffunction-sections -fdata-sections
 
 LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map
 

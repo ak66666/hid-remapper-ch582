@@ -17,10 +17,19 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install build dependencies and RISC-V GCC
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make git gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf libnewlib-dev picolibc-riscv64-unknown-elf
+          sudo apt-get install -y make git curl tar
+
+      - name: Install xPack RISC-V Embedded GCC (with full C++ stdlib)
+        run: |
+          HOST="github.com"
+          VER="14.2.0-3"
+          FILE="xpack-riscv-none-elf-gcc-${VER}-linux-x64.tar.gz"
+          curl -fL "https://${HOST}/xpack-dev-tools/riscv-none-elf-gcc-xpack/releases/download/v${VER}/${FILE}" -o toolchain.tar.gz
+          tar -xzf toolchain.tar.gz
+          echo "$PWD/xpack-riscv-none-elf-gcc-${VER}/bin" >> $GITHUB_PATH
 
       - name: Fetch WCH SDK and HID Remapper Core
         run: |
