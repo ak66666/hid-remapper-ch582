@@ -22,11 +22,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y make git gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf libnewlib-dev picolibc-riscv64-unknown-elf
 
-      - name: Fetch WCH CH583/CH582 EVT SDK
+      - name: Fetch WCH SDK and HID Remapper Core
         run: |
           HOST="github.com"
-          REPO="openwch/ch583.git"
-          git clone --depth 1 "https://${HOST}/${REPO}" sdk/ch583
+          git clone --depth 1 "https://${HOST}/openwch/ch583.git" sdk/ch583
+          git clone --depth 1 "https://${HOST}/jfedor2/hid-remapper.git" external/hid-remapper
 
       - name: Compile firmware
         run: make -j$(nproc)
