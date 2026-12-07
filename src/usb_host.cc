@@ -3,14 +3,14 @@
 #include "usb_host.h"
 #include "descriptor_parser.h"
 #include "remapper.h"
+#include "platform.h"
 #include "globals.h"
 
 extern "C" {
 #include "CH58x_common.h"
 }
-
-#undef min 
-#undef max 
+#undef min
+#undef max
 
 __attribute__((aligned(4))) static uint8_t host_rx_buf[64];
 __attribute__((aligned(4))) static uint8_t host_tx_buf[64];
@@ -32,6 +32,8 @@ struct HidInterfaceInfo {
 static HidInterfaceInfo hid_itfs[MAX_HID_INTERFACES];
 static uint8_t num_hid_itfs = 0;
 static uint8_t ep0_max_pkt = 8;
+static uint16_t dev_vid = 0;
+static uint16_t dev_pid = 0;
 
 enum class HostState {
     DISCONNECTED,
@@ -56,7 +58,7 @@ void usb1_host_init() {
 
     R8_UH_RX_CTRL = 0x00;
     R8_UH_TX_CTRL = 0x00;
-    R8_UHOST_CTRL = RB_UH_PD_EN | RB_UH_PORT_EN;
+    R8_UHOST_CTRL = RB_UH_PORT_EN;
     R8_USB_INT_FG = 0xFF;
 }
 
@@ -158,15 +160,16 @@ static void parse_config_descriptor(const uint8_t* buf, uint16_t len) {
         pos += bLength;
     }
 }
-
 void usb1_host_task() {
     bool attached = (R8_USB_MIS_ST & RB_UMS_DEV_ATTACH) != 0;
 
     if (!attached) {
         if (host_state != HostState::DISCONNECTED) {
             host_state = HostState::DISCONNECTED;
+            for (uint8_t i = 0; i < num_hid_itfs; i++) {
+                clear_descriptor_data((1 << 8) | hid_itfs[i].interface_num);
+            }
             num_hid_itfs = 0;
-            clear_descriptor_data(1);
         }
         return;
     }
@@ -205,7 +208,7 @@ void usb1_host_task() {
             break;
 
         case HostState::ENUMERATE: {
-            // 1. Read first 8 bytes of Device Descriptor to get exact bMaxPacketSize0
+            // 1. Read full 18-byte Device Descriptor to get bMaxPacketSize0, VID, and PID
             USB_SETUP_REQ get_dev8 = {0x80, USB_GET_DESCRIPTOR, (USB_DESCR_TYP_DEVICE << 8), 0, 8};
             uint16_t rx_len = 0;
             if (!host_control_transfer(&get_dev8, cfg_desc_buf, &rx_len) || rx_len < 8) {
@@ -213,6 +216,15 @@ void usb1_host_task() {
                 break;
             }
             ep0_max_pkt = cfg_desc_buf[7];
+
+            USB_SETUP_REQ get_dev18 = {0x80, USB_GET_DESCRIPTOR, (USB_DESCR_TYP_DEVICE << 8), 0, 18};
+            if (host_control_transfer(&get_dev18, cfg_desc_buf, &rx_len) && rx_len >= 12) {
+                dev_vid = cfg_desc_buf[8] | (cfg_desc_buf[9] << 8);
+                dev_pid = cfg_desc_buf[10] | (cfg_desc_buf[11] << 8);
+            } else {
+                dev_vid = 0;
+                dev_pid = 0;
+            }
 
             // 2. Set Address = 1
             USB_SETUP_REQ set_addr = {0x00, USB_SET_ADDRESS, 1, 0, 0};
@@ -260,7 +272,8 @@ void usb1_host_task() {
                 };
                 uint16_t desc_len = 0;
                 if (host_control_transfer(&get_hid, raw_hid_desc, &desc_len) && desc_len > 0) {
-                    parse_descriptor(raw_hid_desc, desc_len, 1 /* dev_id */, hid_itfs[i].interface_num);
+                    uint16_t itf_key = (1 << 8) | hid_itfs[i].interface_num;
+                    parse_descriptor(dev_vid, dev_pid, raw_hid_desc, desc_len, itf_key, hid_itfs[i].interface_num);
                     hid_itfs[i].data_toggle = 0;
                     hid_itfs[i].last_poll_us = get_time();
                     any_parsed = true;
@@ -285,7 +298,8 @@ void usb1_host_task() {
                         hid_itfs[i].data_toggle ^= 1;
                         uint8_t rx_len = R8_USB_RX_LEN;
                         if (rx_len > 0) {
-                            process_report(host_rx_buf, rx_len, 1 /* dev_id */, hid_itfs[i].interface_num);
+                            uint16_t itf_key = (1 << 8) | hid_itfs[i].interface_num;
+                            read_report(host_rx_buf, rx_len, itf_key);
                         }
                     }
                 }
