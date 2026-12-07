@@ -35,7 +35,8 @@ int main() {
         uint64_t now = get_time();
         if (now - last_sof_us >= 1000) {
             last_sof_us = now;
-            sof_task();
+            process_mapping(true);
+
         }
     }
 }
