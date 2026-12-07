@@ -10,7 +10,9 @@ TARGET = $(BUILD_DIR)/hid-remapper-ch582f
 SDK_DIR = sdk/ch583/EVT/EXAM/SRC
 REMAPPER_DIR = external/hid-remapper/firmware/src
 
-MCU_FLAGS = -march=rv32imac_zicsr -mabi=ilp32 -mcmodel=medany -msave-restore -fno-common -ffunction-sections -fdata-sections
+MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-restore -fno-common -ffunction-sections -fdata-sections --specs=picolibc.specs
+
+LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map
 
 INCLUDES = \
 	-Isrc \
@@ -24,7 +26,6 @@ CFLAGS = $(MCU_FLAGS) $(INCLUDES) $(DEFS) -Os -Wall
 CXXFLAGS = $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti
 ASFLAGS = $(MCU_FLAGS) -x assembler-with-cpp
 
-LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map
 
 # SDK Startup & Peripheral Sources
 ASM_SRCS = $(SDK_DIR)/Startup/startup_CH583.S
