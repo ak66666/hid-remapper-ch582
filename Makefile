@@ -12,13 +12,6 @@ REMAPPER_DIR = external/hid-remapper/firmware/src
 
 MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-restore -fno-common -ffunction-sections -fdata-sections
 
-LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map -L$(SDK_DIR)/StdPeriphDriver -lISP583
-
-# Upstream HID Remapper Platform-Agnostic Core (exclude Pico/TinyUSB-specific main.cc & out_report.cc)
-ALL_REMAPPER_SRCS := $(shell find $(REMAPPER_DIR) -name '*.cc')
-REMAPPER_SRCS := $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc, $(ALL_REMAPPER_SRCS))
-
-
 INCLUDES = \
 	-Isrc \
 	-I$(REMAPPER_DIR) \
@@ -31,25 +24,14 @@ CFLAGS = $(MCU_FLAGS) $(INCLUDES) $(DEFS) -Os -Wall -include stddef.h -Wno-attri
 CXXFLAGS = $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti
 ASFLAGS = $(MCU_FLAGS) -x assembler-with-cpp
 
+LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map -L$(SDK_DIR)/StdPeriphDriver -lISP583
 
-# SDK Startup & Peripheral Sources
 ASM_SRCS = $(SDK_DIR)/Startup/startup_CH583.S
 C_SRCS = $(wildcard $(SDK_DIR)/StdPeriphDriver/*.c)
 
-# Upstream HID Remapper Platform-Agnostic Core
-REMAPPER_SRCS = \
-	$(REMAPPER_DIR)/remapper.cc \
-	$(REMAPPER_DIR)/descriptor_parser.cc \
-	$(REMAPPER_DIR)/config.cc \
-	$(REMAPPER_DIR)/our_descriptor.cc \
-	$(REMAPPER_DIR)/interval_override.cc \
-	$(REMAPPER_DIR)/globals.cc \
-	$(REMAPPER_DIR)/crc.cc \
-	$(REMAPPER_DIR)/ps4.cc \
-	$(REMAPPER_DIR)/stadia.cc
+ALL_REMAPPER_SRCS := $(shell find $(REMAPPER_DIR) -name '*.cc')
+REMAPPER_SRCS := $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc $(REMAPPER_DIR)/usb_descriptors.cc, $(ALL_REMAPPER_SRCS))
 
-
-# Local CH582F Port Sources
 PORT_SRCS = $(wildcard src/*.cc)
 
 OBJS = \
@@ -83,4 +65,3 @@ $(TARGET).hex: $(TARGET).elf
 
 clean:
 	rm -rf $(BUILD_DIR)
-
