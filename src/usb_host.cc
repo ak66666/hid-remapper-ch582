@@ -302,8 +302,8 @@ void usb1_host_task() {
                         if (rx_len > 0) {
                             uint16_t itf_key = (1 << 8) | hid_itfs[i].interface_num;
                             handle_received_report(host_rx_buf, rx_len, itf_key);
+                            report_received_callback(1, hid_itfs[i].interface_num, host_rx_buf, rx_len);
                         }
-
                     }
                 }
             }

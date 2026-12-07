@@ -97,3 +97,57 @@ uint8_t get_hub_port(uint8_t dev_addr) {
     (void)dev_addr;
     return 0;
 }
+
+#include <deque>
+#include <vector>
+#include "remapper.h"
+#include "descriptor_parser.h"
+
+extern "C" void* __dso_handle = nullptr;
+
+struct QueuedReport {
+    std::vector<uint8_t> data;
+    uint16_t interface;
+};
+
+static std::deque<QueuedReport> report_queue;
+static volatile bool sof_flag = false;
+
+void sof_callback() {
+    sof_flag = true;
+}
+
+void report_received_callback(uint8_t dev_addr, uint8_t instance, uint8_t const* report, uint16_t len) {
+    uint16_t interface = (dev_addr << 8) | instance;
+    QueuedReport qr;
+    qr.data.assign(report, report + len);
+    qr.interface = interface;
+    report_queue.push_back(std::move(qr));
+}
+
+void read_report(bool* new_report, bool* tick) {
+    *tick = sof_flag;
+    sof_flag = false;
+
+    if (!report_queue.empty()) {
+        QueuedReport qr = std::move(report_queue.front());
+        report_queue.pop_front();
+        handle_received_report(qr.data.data(), qr.data.size(), qr.interface);
+        *new_report = true;
+    } else {
+        *new_report = false;
+    }
+}
+
+void descriptor_received_callback(uint16_t vendor_id, uint16_t product_id, const uint8_t* report_descriptor, int len, uint16_t interface, uint8_t hub_port, uint8_t itf_num) {
+    parse_descriptor(vendor_id, product_id, report_descriptor, len, interface, itf_num);
+    update_their_descriptor_derivates();
+    device_connected_callback(interface, vendor_id, product_id, hub_port);
+}
+
+void umount_callback(uint8_t dev_addr, uint8_t instance) {
+    uint16_t interface = (dev_addr << 8) | instance;
+    clear_descriptor_data(interface);
+    update_their_descriptor_derivates();
+    device_disconnected_callback(dev_addr);
+}
