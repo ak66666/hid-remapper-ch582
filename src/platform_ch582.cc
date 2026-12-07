@@ -73,8 +73,9 @@ void platform_load_config() {
 
     if (header.magic == CONFIG_MAGIC && header.size > 0 && header.size <= PERSISTED_CONFIG_SIZE) {
         static uint8_t cfg_buf[PERSISTED_CONFIG_SIZE];
+        std::memset(cfg_buf, 0, sizeof(cfg_buf));
         EEPROM_READ(CONFIG_EEPROM_OFFSET + sizeof(header.magic) + sizeof(header.size), cfg_buf, header.size);
-        load_config(cfg_buf, header.size);
+        load_config(cfg_buf);
     }
 }
 
