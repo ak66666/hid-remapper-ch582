@@ -1,13 +1,16 @@
 #include <cstring>
 
-extern "C" {
-#include "CH58x_common.h"
-}
-
 #include "usb_host.h"
 #include "descriptor_parser.h"
 #include "remapper.h"
 #include "globals.h"
+
+extern "C" {
+#include "CH58x_common.h"
+}
+
+#undef min 
+#undef max 
 
 __attribute__((aligned(4))) static uint8_t host_rx_buf[64];
 __attribute__((aligned(4))) static uint8_t host_tx_buf[64];

@@ -1,9 +1,4 @@
-// src/usb_device.cc
 #include <cstring>
-
-extern "C" {
-#include "CH58x_common.h"
-}
 
 #include "usb_device.h"
 #include "usb_descriptors.h"
@@ -11,7 +6,12 @@ extern "C" {
 #include "config.h"
 #include "globals.h"
 
-// 64-byte aligned DMA buffers required by CH582 USB2 hardware
+extern "C" {
+#include "CH58x_common.h"
+}
+#undef min
+#undef max
+
 __attribute__((aligned(4))) static uint8_t ep0_buf[64 + 64];
 __attribute__((aligned(4))) static uint8_t ep1_buf[64 + 64];
 __attribute__((aligned(4))) static uint8_t ep2_buf[64];
@@ -22,12 +22,12 @@ static volatile bool ep2_busy = false;
 static uint8_t dev_addr = 0;
 static uint8_t setup_req = 0;
 static uint8_t setup_type = 0;
+static uint16_t setup_value = 0;
 static uint16_t setup_len = 0;
 static uint16_t setup_index = 0;
 static const uint8_t* desc_ptr = nullptr;
 
 void usb2_device_init() {
-    // Enable PB12 (U2D-) and PB13 (U2D+) USB2 pins
     R16_PIN_ALTERNATE |= RB_PIN_USB2_IE;
     GPIOB_ModeCfg(GPIO_Pin_12 | GPIO_Pin_13, GPIO_ModeIN_Floating);
 
@@ -46,7 +46,6 @@ void usb2_device_init() {
     R8_U2EP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
 
     R8_USB2_DEV_AD = 0x00;
-    // Enable USB2 Device mode + internal D+ 1.5k pull-up resistor
     R8_USB2_CTRL = RB_UC_DEV_PU_EN | RB_UC_INT_BUSY | RB_UC_DMA_EN;
     R8_U2DEV_CTRL = RB_UD_PD_DIS | RB_UD_PORT_EN;
     R8_USB2_INT_FG = 0xFF;
@@ -77,9 +76,11 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
 }
 
 void usb2_device_poll() {
-    // Periodic housekeeping if needed
+    if (need_to_persist_config) {
+        need_to_persist_config = false;
+        persist_config_return_code = persist_config();
+    }
 }
-
 extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
     uint8_t int_fg = R8_USB2_INT_FG;
     uint8_t int_st = R8_USB2_INT_ST;
@@ -93,67 +94,67 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                 auto* setup = reinterpret_cast<USB_SETUP_REQ*>(ep0_buf);
                 setup_req = setup->bRequest;
                 setup_type = setup->bRequestType;
+                setup_value = setup->wValue;
                 setup_len = setup->wLength;
                 setup_index = setup->wIndex;
 
                 uint16_t len = 0;
                 if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_STANDARD) {
                     switch (setup_req) {
-						case USB_GET_DESCRIPTOR: {
-							uint8_t desc_type = setup->wValue >> 8;
-							uint8_t desc_idx = setup->wValue & 0xFF;
-							desc_ptr = nullptr;
-							len = 0;
+                        case USB_GET_DESCRIPTOR: {
+                            uint8_t desc_type = setup_value >> 8;
+                            uint8_t desc_idx = setup_value & 0xFF;
+                            desc_ptr = nullptr;
 
-							if (desc_type == USB_DESCR_TYP_DEVICE) {
-								desc_ptr = USB2_DeviceDescriptor;
-								len = sizeof(USB2_DeviceDescriptor);
-							} else if (desc_type == USB_DESCR_TYP_CONFIG) {
-								desc_ptr = get_usb2_config_descriptor(&len);
-							} else if (desc_type == USB_DESCR_TYP_STRING) {
-								switch (desc_idx) {
-									case 0: desc_ptr = USB_StringLangID; len = sizeof(USB_StringLangID); break;
-									case 1: desc_ptr = USB_StringManufacturer; len = sizeof(USB_StringManufacturer); break;
-									case 2: desc_ptr = USB_StringProduct; len = sizeof(USB_StringProduct); break;
-									default: desc_ptr = USB_StringSerial; len = sizeof(USB_StringSerial); break;
-								}
-							} else if (desc_type == USB_DESCR_TYP_HID) {
-								uint16_t cfg_len = 0;
-								const uint8_t* cfg = get_usb2_config_descriptor(&cfg_len);
-								if (setup_index == ITF_NUM_HID_MAIN) { desc_ptr = cfg + 18; len = 9; }
-								else if (setup_index == ITF_NUM_HID_EXTRA) { desc_ptr = cfg + 50; len = 9; }
-								else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 75; len = 9; }
-							} else if (desc_type == USB_DESCR_TYP_REPORT) {
-								if (setup_index == ITF_NUM_HID_MAIN) {
-									desc_ptr = our_descriptors[our_descriptor_number].descriptor;
-									len = our_descriptors[our_descriptor_number].descriptor_length;
-								} else if (setup_index == ITF_NUM_HID_EXTRA) {
-									desc_ptr = ExtraHID_ReportDescriptor;
-									len = sizeof(ExtraHID_ReportDescriptor);
-								} else if (setup_index == ITF_NUM_WEBHID) {
-									desc_ptr = WebHID_ReportDescriptor;
-									len = sizeof(WebHID_ReportDescriptor);
-								}
-							}
+                            if (desc_type == USB_DESCR_TYP_DEVICE) {
+                                desc_ptr = USB2_DeviceDescriptor;
+                                len = sizeof(USB2_DeviceDescriptor);
+                            } else if (desc_type == USB_DESCR_TYP_CONFIG) {
+                                desc_ptr = get_usb2_config_descriptor(&len);
+                            } else if (desc_type == USB_DESCR_TYP_STRING) {
+                                switch (desc_idx) {
+                                    case 0: desc_ptr = USB_StringLangID; len = sizeof(USB_StringLangID); break;
+                                    case 1: desc_ptr = USB_StringManufacturer; len = sizeof(USB_StringManufacturer); break;
+                                    case 2: desc_ptr = USB_StringProduct; len = sizeof(USB_StringProduct); break;
+                                    default: desc_ptr = USB_StringSerial; len = sizeof(USB_StringSerial); break;
+                                }
+                            } else if (desc_type == USB_DESCR_TYP_HID) {
+                                uint16_t cfg_len = 0;
+                                const uint8_t* cfg = get_usb2_config_descriptor(&cfg_len);
+                                if (setup_index == ITF_NUM_HID_MAIN) { desc_ptr = cfg + 18; len = 9; }
+                                else if (setup_index == ITF_NUM_HID_EXTRA) { desc_ptr = cfg + 50; len = 9; }
+                                else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 75; len = 9; }
+                            } else if (desc_type == USB_DESCR_TYP_REPORT) {
+                                if (setup_index == ITF_NUM_HID_MAIN) {
+                                    desc_ptr = our_descriptors[our_descriptor_number].descriptor;
+                                    len = our_descriptors[our_descriptor_number].descriptor_length;
+                                } else if (setup_index == ITF_NUM_HID_EXTRA) {
+                                    desc_ptr = ExtraHID_ReportDescriptor;
+                                    len = sizeof(ExtraHID_ReportDescriptor);
+                                } else if (setup_index == ITF_NUM_WEBHID) {
+                                    desc_ptr = WebHID_ReportDescriptor;
+                                    len = sizeof(WebHID_ReportDescriptor);
+                                }
+                            }
 
-							if (desc_ptr == nullptr) {
-								R8_U2EP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
-								break;
-							}
+                            if (desc_ptr == nullptr) {
+                                R8_U2EP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
+                                break;
+                            }
 
-							if (setup_len > len) setup_len = len;
-							uint8_t tx = (setup_len >= 64) ? 64 : setup_len;
-							if (tx > 0) {
-								std::memcpy(ep0_buf, desc_ptr, tx);
-								setup_len -= tx;
-								desc_ptr += tx;
-							}
-							R8_U2EP0_T_LEN = tx;
-							R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
-							break;
-						}
+                            if (setup_len > len) setup_len = len;
+                            uint8_t tx = (setup_len >= 64) ? 64 : setup_len;
+                            if (tx > 0) {
+                                std::memcpy(ep0_buf, desc_ptr, tx);
+                                setup_len -= tx;
+                                desc_ptr += tx;
+                            }
+                            R8_U2EP0_T_LEN = tx;
+                            R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                            break;
+                        }
                         case USB_SET_ADDRESS:
-                            dev_addr = setup->wValue & 0x7F;
+                            dev_addr = setup_value & 0x7F;
                             R8_U2EP0_T_LEN = 0;
                             R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                             break;
@@ -166,15 +167,15 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                             break;
                     }
                 } else if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS) {
-                    // HID Class Requests (WebHID Feature Reports on ITF_NUM_WEBHID)
+                    uint8_t report_id = setup_value & 0xFF;
                     if (setup_index == ITF_NUM_WEBHID && setup_req == 0x01 /* GET_REPORT */) {
                         uint8_t resp[64] = {0};
-                        fill_get_config_response(resp);
-                        std::memcpy(ep0_buf, resp, 64);
-                        R8_U2EP0_T_LEN = 64;
+                        uint16_t ret_len = handle_get_report1(report_id, resp, setup_len);
+                        if (ret_len > 64) ret_len = 64;
+                        std::memcpy(ep0_buf, resp, ret_len);
+                        R8_U2EP0_T_LEN = ret_len;
                         R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                     } else if (setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
-                        // Data stage will arrive in UIS_TOKEN_OUT on EP0
                         R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                     } else {
                         R8_U2EP0_T_LEN = 0;
@@ -201,7 +202,8 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
             } else if (token == UIS_TOKEN_OUT) {
                 if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS &&
                     setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
-                    handle_config_command(ep0_buf, R8_USB2_RX_LEN);
+                    uint8_t report_id = setup_value & 0xFF;
+                    handle_set_report1(report_id, ep0_buf, R8_USB2_RX_LEN);
                 }
                 R8_U2EP0_T_LEN = 0;
                 R8_U2EP0_CTRL = RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;

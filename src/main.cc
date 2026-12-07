@@ -12,7 +12,7 @@ extern "C" {
 void platform_init_timer();
 void platform_load_config();
 
-extern "C" bool send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
+bool send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     return usb2_send_report(interface, report, len);
 }
 
