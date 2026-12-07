@@ -15,8 +15,8 @@ MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-re
 LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map -L$(SDK_DIR)/StdPeriphDriver -lISP583
 
 # Upstream HID Remapper Platform-Agnostic Core (exclude Pico/TinyUSB-specific main.cc & out_report.cc)
-ALL_REMAPPER_SRCS = $(wildcard $(REMAPPER_DIR)/*.cc)
-REMAPPER_SRCS = $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc $(REMAPPER_DIR)/usb_descriptors.cc, $(ALL_REMAPPER_SRCS))
+ALL_REMAPPER_SRCS := $(shell find $(REMAPPER_DIR) -name '*.cc')
+REMAPPER_SRCS := $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc, $(ALL_REMAPPER_SRCS))
 
 
 INCLUDES = \
