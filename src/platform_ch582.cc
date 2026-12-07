@@ -42,7 +42,7 @@ void my_mutex_exit(MutexId id) {
     PFIC_EnableAllIRQ();
 }
 
-void do_persist_config(const uint8_t* buffer) {
+void do_persist_config(uint8_t* buffer) {
     static persisted_blob_t blob;
     blob.magic = CONFIG_MAGIC;
     blob.size = PERSISTED_CONFIG_SIZE;
@@ -150,4 +150,13 @@ void umount_callback(uint8_t dev_addr, uint8_t instance) {
     clear_descriptor_data(interface);
     update_their_descriptor_derivates();
     device_disconnected_callback(dev_addr);
+}
+
+void interval_override_updated() {}
+void pair_new_device() {}
+void clear_bonds() {}
+void flash_b_side() {}
+void set_gpio_inout_masks(uint32_t in_mask, uint32_t out_mask) {
+    (void)in_mask;
+    (void)out_mask;
 }
