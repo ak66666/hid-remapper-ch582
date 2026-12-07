@@ -80,3 +80,20 @@ void reset_to_bootloader() {
 void do_queue_out_report(const uint8_t* report, uint16_t len, uint8_t report_id, uint8_t dev_addr, uint8_t interface) {
     (void)report; (void)len; (void)report_id; (void)dev_addr; (void)interface;
 }
+
+
+void extra_init() {}
+void queue_out_report(uint16_t interface, uint8_t report_id, const uint8_t* buffer, uint8_t len) {
+    (void)interface; (void)report_id; (void)buffer; (void)len;
+}
+void queue_set_feature_report(uint16_t interface, uint8_t report_id, const uint8_t* buffer, uint8_t len) {
+    (void)interface; (void)report_id; (void)buffer; (void)len;
+}
+void queue_get_feature_report(uint16_t interface, uint8_t report_id, uint8_t len) {
+    (void)interface; (void)report_id; (void)len;
+}
+void send_out_report() {}
+uint8_t get_hub_port(uint8_t dev_addr) {
+    (void)dev_addr;
+    return 0;
+}

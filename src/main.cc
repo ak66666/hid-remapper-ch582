@@ -1,7 +1,3 @@
-extern "C" {
-#include "CH58x_common.h"
-}
-
 #include "usb_device.h"
 #include "usb_host.h"
 #include "remapper.h"
@@ -9,19 +5,28 @@ extern "C" {
 #include "globals.h"
 #include "platform.h"
 
+extern "C" {
+#include "CH58x_common.h"
+}
+#undef min
+#undef max
+
 void platform_init_timer();
 void platform_load_config();
 
-bool send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
-    return usb2_send_report(interface, report, len);
+static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uint8_t len) {
+    return usb2_send_report(interface, report_with_id, len);
 }
 
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
 
     platform_init_timer();
+    parse_our_descriptor();
     set_mapping_from_config();
     platform_load_config();
+    parse_our_descriptor();
+    set_mapping_from_config();
 
     usb2_device_init(); // Male USB-A (PB12/PB13) -> PC
     usb1_host_init();   // Female USB-A (PB10/PB11) -> Keyboard/Mouse
@@ -35,8 +40,17 @@ int main() {
         uint64_t now = get_time();
         if (now - last_sof_us >= 1000) {
             last_sof_us = now;
-            process_mapping(true);
-
+            sof_callback();
         }
+
+        bool new_report = false;
+        bool tick = false;
+        read_report(&new_report, &tick);
+        if (new_report || tick) {
+            process_mapping(tick);
+        }
+
+        send_report(do_send_report);
+        send_monitor_report(do_send_report);
     }
 }

@@ -167,12 +167,13 @@ void usb1_host_task() {
         if (host_state != HostState::DISCONNECTED) {
             host_state = HostState::DISCONNECTED;
             for (uint8_t i = 0; i < num_hid_itfs; i++) {
-                clear_descriptor_data((1 << 8) | hid_itfs[i].interface_num);
+                umount_callback(1, hid_itfs[i].interface_num);
             }
             num_hid_itfs = 0;
         }
         return;
     }
+
 
     switch (host_state) {
         case HostState::DISCONNECTED:
@@ -273,13 +274,14 @@ void usb1_host_task() {
                 uint16_t desc_len = 0;
                 if (host_control_transfer(&get_hid, raw_hid_desc, &desc_len) && desc_len > 0) {
                     uint16_t itf_key = (1 << 8) | hid_itfs[i].interface_num;
-                    parse_descriptor(dev_vid, dev_pid, raw_hid_desc, desc_len, itf_key, hid_itfs[i].interface_num);
+                    descriptor_received_callback(dev_vid, dev_pid, raw_hid_desc, desc_len, itf_key, 0, hid_itfs[i].interface_num);
                     hid_itfs[i].data_toggle = 0;
                     hid_itfs[i].last_poll_us = get_time();
                     any_parsed = true;
                 } else {
                     hid_itfs[i].active = false;
                 }
+
             }
 
             host_state = any_parsed ? HostState::POLLING : HostState::DISCONNECTED;
@@ -299,8 +301,9 @@ void usb1_host_task() {
                         uint8_t rx_len = R8_USB_RX_LEN;
                         if (rx_len > 0) {
                             uint16_t itf_key = (1 << 8) | hid_itfs[i].interface_num;
-                            read_report(host_rx_buf, rx_len, itf_key);
+                            handle_received_report(host_rx_buf, rx_len, itf_key);
                         }
+
                     }
                 }
             }
