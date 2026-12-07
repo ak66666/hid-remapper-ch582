@@ -12,7 +12,12 @@ REMAPPER_DIR = external/hid-remapper/firmware/src
 
 MCU_FLAGS = -march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medany -msave-restore -fno-common -ffunction-sections -fdata-sections
 
-LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map
+LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map -L$(SDK_DIR)/StdPeriphDriver -lISP583
+
+# Upstream HID Remapper Platform-Agnostic Core (exclude Pico/TinyUSB-specific main.cc & out_report.cc)
+ALL_REMAPPER_SRCS = $(wildcard $(REMAPPER_DIR)/*.cc)
+REMAPPER_SRCS = $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc $(REMAPPER_DIR)/usb_descriptors.cc, $(ALL_REMAPPER_SRCS))
+
 
 INCLUDES = \
 	-Isrc \
@@ -73,3 +78,4 @@ $(TARGET).hex: $(TARGET).elf
 
 clean:
 	rm -rf $(BUILD_DIR)
+
