@@ -42,7 +42,12 @@ REMAPPER_SRCS = \
 	$(REMAPPER_DIR)/descriptor_parser.cc \
 	$(REMAPPER_DIR)/config.cc \
 	$(REMAPPER_DIR)/our_descriptor.cc \
-	$(REMAPPER_DIR)/interval_override.cc
+	$(REMAPPER_DIR)/interval_override.cc \
+	$(REMAPPER_DIR)/globals.cc \
+	$(REMAPPER_DIR)/crc.cc \
+	$(REMAPPER_DIR)/ps4.cc \
+	$(REMAPPER_DIR)/stadia.cc
+
 
 # Local CH582F Port Sources
 PORT_SRCS = $(wildcard src/*.cc)
