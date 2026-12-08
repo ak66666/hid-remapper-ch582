@@ -76,8 +76,11 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
 }
 
 static void usb1_device_service_events() {
+static void usb1_device_service_events() {
     uint8_t int_fg = R8_USB_INT_FG;
+    if (int_fg == 0) return;
     uint8_t int_st = R8_USB_INT_ST;
+    // ... exact same body as before ...
 
     if (int_fg & RB_UIF_TRANSFER) {
         uint8_t token = int_st & MASK_UIS_TOKEN;
