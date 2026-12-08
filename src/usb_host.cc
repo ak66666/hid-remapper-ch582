@@ -47,41 +47,48 @@ static HostState host_state = HostState::DISCONNECTED;
 static uint64_t state_timer = 0;
 
 void usb1_host_init() {
-    R16_PIN_ALTERNATE |= RB_PIN_USB_IE;
-    GPIOB_ModeCfg(GPIO_Pin_10 | GPIO_Pin_11, GPIO_ModeIN_Floating);
+    // Enable USB2 peripheral clock (gated off by default on CH582F)
+    sys_safe_access_enable();
+    R8_SLP_CLK_OFF1 &= ~RB_SLP_CLK_USB2;
+    sys_safe_access_disable();
 
-    R8_USB_CTRL = RB_UC_HOST_MODE | RB_UC_INT_BUSY | RB_UC_DMA_EN;
-    R8_USB_DEV_AD = 0x00;
-    R8_UH_EP_MOD = RB_UH_EP_TX_EN | RB_UH_EP_RX_EN;
-    R16_UH_RX_DMA = (uint16_t)(uint32_t)host_rx_buf;
-    R16_UH_TX_DMA = (uint16_t)(uint32_t)host_tx_buf;
+    // Route USB2 transceiver to PB12 (U2D-) and PB13 (U2D+)
+    R16_PIN_ALTERNATE |= RB_PIN_USB2_IE;
+    GPIOB_ModeCfg(GPIO_Pin_12 | GPIO_Pin_13, GPIO_ModeIN_Floating);
 
-    R8_UH_RX_CTRL = 0x00;
-    R8_UH_TX_CTRL = 0x00;
-    R8_UHOST_CTRL = RB_UH_PORT_EN;
-    R8_USB_INT_FG = 0xFF;
+    // Configure USB2 peripheral as Host
+    R8_USB2_CTRL = RB_UC_HOST_MODE | RB_UC_INT_BUSY | RB_UC_DMA_EN;
+    R8_USB2_DEV_AD = 0x00;
+    R8_U2H_EP_MOD = RB_UH_EP_TX_EN | RB_UH_EP_RX_EN;
+    R16_U2H_RX_DMA = (uint16_t)(uint32_t)host_rx_buf;
+    R16_U2H_TX_DMA = (uint16_t)(uint32_t)host_tx_buf;
+
+    R8_U2H_RX_CTRL = 0x00;
+    R8_U2H_TX_CTRL = 0x00;
+    R8_U2HOST_CTRL = RB_UH_PORT_EN;
+    R8_USB2_INT_FG = 0xFF;
 }
 
 static uint8_t usb_host_transact(uint8_t endp_pid, uint8_t tog, uint32_t timeout_us) {
-    R8_UH_RX_CTRL = tog ? RB_UH_R_TOG : 0;
-    R8_UH_TX_CTRL = tog ? RB_UH_T_TOG : 0;
-    R8_UH_EP_PID = endp_pid;
-    R8_USB_INT_FG = RB_UIF_TRANSFER;
+    R8_U2H_RX_CTRL = tog ? RB_UH_R_TOG : 0;
+    R8_U2H_TX_CTRL = tog ? RB_UH_T_TOG : 0;
+    R8_U2H_EP_PID = endp_pid;
+    R8_USB2_INT_FG = RB_UIF_TRANSFER;
 
     while (timeout_us--) {
-        if (R8_USB_INT_FG & RB_UIF_TRANSFER) {
-            R8_UH_EP_PID = 0x00;
-            return R8_USB_INT_ST & MASK_UIS_H_RES;
+        if (R8_USB2_INT_FG & RB_UIF_TRANSFER) {
+            R8_U2H_EP_PID = 0x00;
+            return R8_USB2_INT_ST & MASK_UIS_H_RES;
         }
         DelayUs(1);
     }
-    R8_UH_EP_PID = 0x00;
+    R8_U2H_EP_PID = 0x00;
     return 0xFF;
 }
 
 static bool host_control_transfer(const USB_SETUP_REQ* req, uint8_t* data_buf, uint16_t* actual_len) {
     std::memcpy(host_tx_buf, req, sizeof(USB_SETUP_REQ));
-    R8_UH_TX_LEN = sizeof(USB_SETUP_REQ);
+    R8_U2H_TX_LEN = sizeof(USB_SETUP_REQ);
 
     if (usb_host_transact((USB_PID_SETUP << 4) | 0x00, 0, 3000) != USB_PID_ACK) {
         return false;
@@ -95,7 +102,7 @@ static bool host_control_transfer(const USB_SETUP_REQ* req, uint8_t* data_buf, u
         while (rem > 0) {
             uint8_t res = usb_host_transact((USB_PID_IN << 4) | 0x00, tog, 3000);
             if (res == USB_PID_ACK) {
-                uint8_t rx_len = R8_USB_RX_LEN;
+                uint8_t rx_len = R8_USB2_RX_LEN;
                 if (data_buf && (offset + rx_len <= 512)) {
                     std::memcpy(data_buf + offset, host_rx_buf, rx_len);
                 }
@@ -113,7 +120,7 @@ static bool host_control_transfer(const USB_SETUP_REQ* req, uint8_t* data_buf, u
 
     if (actual_len) *actual_len = offset;
 
-    R8_UH_TX_LEN = 0;
+    R8_U2H_TX_LEN = 0;
     uint8_t status_pid = (req->bRequestType & 0x80) ? USB_PID_OUT : USB_PID_IN;
     for (int retry = 0; retry < 50; retry++) {
         uint8_t res = usb_host_transact((status_pid << 4) | 0x00, 1, 2000);
@@ -160,8 +167,9 @@ static void parse_config_descriptor(const uint8_t* buf, uint16_t len) {
         pos += bLength;
     }
 }
+
 void usb1_host_task() {
-    bool attached = (R8_USB_MIS_ST & RB_UMS_DEV_ATTACH) != 0;
+    bool attached = (R8_USB2_MIS_ST & RB_UMS_DEV_ATTACH) != 0;
 
     if (!attached) {
         if (host_state != HostState::DISCONNECTED) {
@@ -174,7 +182,6 @@ void usb1_host_task() {
         return;
     }
 
-
     switch (host_state) {
         case HostState::DISCONNECTED:
             state_timer = get_time();
@@ -183,7 +190,7 @@ void usb1_host_task() {
 
         case HostState::DEBOUNCE:
             if (get_time() - state_timer >= 100000) {
-                R8_UHOST_CTRL |= RB_UH_BUS_RESET;
+                R8_U2HOST_CTRL |= RB_UH_BUS_RESET;
                 state_timer = get_time();
                 host_state = HostState::RESET_BUS;
             }
@@ -191,25 +198,24 @@ void usb1_host_task() {
 
         case HostState::RESET_BUS:
             if (get_time() - state_timer >= 25000) {
-                R8_UHOST_CTRL &= ~RB_UH_BUS_RESET;
+                R8_U2HOST_CTRL &= ~RB_UH_BUS_RESET;
                 DelayMs(15);
 
-                if (R8_USB_MIS_ST & RB_UMS_DM_LEVEL) {
-                    R8_USB_CTRL |= RB_UC_LOW_SPEED;
-                    R8_UHOST_CTRL |= RB_UH_LOW_SPEED;
+                if (R8_USB2_MIS_ST & RB_UMS_DM_LEVEL) {
+                    R8_USB2_CTRL |= RB_UC_LOW_SPEED;
+                    R8_U2HOST_CTRL |= RB_UH_LOW_SPEED;
                     ep0_max_pkt = 8;
                 } else {
-                    R8_USB_CTRL &= ~RB_UC_LOW_SPEED;
-                    R8_UHOST_CTRL &= ~RB_UH_LOW_SPEED;
+                    R8_USB2_CTRL &= ~RB_UC_LOW_SPEED;
+                    R8_U2HOST_CTRL &= ~RB_UH_LOW_SPEED;
                     ep0_max_pkt = 8;
                 }
-                R8_USB_DEV_AD = 0x00;
+                R8_USB2_DEV_AD = 0x00;
                 host_state = HostState::ENUMERATE;
             }
             break;
 
         case HostState::ENUMERATE: {
-            // 1. Read full 18-byte Device Descriptor to get bMaxPacketSize0, VID, and PID
             USB_SETUP_REQ get_dev8 = {0x80, USB_GET_DESCRIPTOR, (USB_DESCR_TYP_DEVICE << 8), 0, 8};
             uint16_t rx_len = 0;
             if (!host_control_transfer(&get_dev8, cfg_desc_buf, &rx_len) || rx_len < 8) {
@@ -227,16 +233,14 @@ void usb1_host_task() {
                 dev_pid = 0;
             }
 
-            // 2. Set Address = 1
             USB_SETUP_REQ set_addr = {0x00, USB_SET_ADDRESS, 1, 0, 0};
             if (!host_control_transfer(&set_addr, nullptr, nullptr)) {
                 host_state = HostState::DISCONNECTED;
                 break;
             }
             DelayMs(5);
-            R8_USB_DEV_AD = 0x01;
+            R8_USB2_DEV_AD = 0x01;
 
-            // 3. Fetch full Configuration Descriptor
             USB_SETUP_REQ get_cfg9 = {0x80, USB_GET_DESCRIPTOR, (USB_DESCR_TYP_CONFIG << 8), 0, 9};
             if (!host_control_transfer(&get_cfg9, cfg_desc_buf, &rx_len) || rx_len < 9) {
                 host_state = HostState::DISCONNECTED;
@@ -252,14 +256,12 @@ void usb1_host_task() {
             }
             parse_config_descriptor(cfg_desc_buf, rx_len);
 
-            // 4. Set Configuration = 1
             USB_SETUP_REQ set_cfg = {0x00, USB_SET_CONFIGURATION, 1, 0, 0};
             if (!host_control_transfer(&set_cfg, nullptr, nullptr)) {
                 host_state = HostState::DISCONNECTED;
                 break;
             }
 
-            // 5. Fetch and parse HID Report Descriptor for every discovered HID interface
             bool any_parsed = false;
             for (uint8_t i = 0; i < num_hid_itfs; i++) {
                 if (!hid_itfs[i].active) continue;
@@ -281,7 +283,6 @@ void usb1_host_task() {
                 } else {
                     hid_itfs[i].active = false;
                 }
-
             }
 
             host_state = any_parsed ? HostState::POLLING : HostState::DISCONNECTED;
@@ -298,10 +299,8 @@ void usb1_host_task() {
                     uint8_t res = usb_host_transact((USB_PID_IN << 4) | hid_itfs[i].ep_in, hid_itfs[i].data_toggle, 500);
                     if (res == USB_PID_ACK) {
                         hid_itfs[i].data_toggle ^= 1;
-                        uint8_t rx_len = R8_USB_RX_LEN;
+                        uint8_t rx_len = R8_USB2_RX_LEN;
                         if (rx_len > 0) {
-                            uint16_t itf_key = (1 << 8) | hid_itfs[i].interface_num;
-                            handle_received_report(host_rx_buf, rx_len, itf_key);
                             report_received_callback(1, hid_itfs[i].interface_num, host_rx_buf, rx_len);
                         }
                     }
