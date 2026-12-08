@@ -75,4 +75,4 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     return false;
 }
 
-tatic void usb1_device_service_events() {
+static void usb1_device_service_events() {
