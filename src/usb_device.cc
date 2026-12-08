@@ -188,7 +188,7 @@ static void usb1_device_service_events() {
                     R8_USB_DEV_AD = (R8_USB_DEV_AD & RB_UDA_GP_BIT) | dev_addr;
                     R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
                 } else if (setup_req == USB_GET_DESCRIPTOR) {
-              uint8_t tx = (setup_len >= 64) ? 64 : setup_len;
+	            uint8_t tx = (setup_len >= 64) ? 64 : setup_len;
                     if (desc_ptr && tx > 0) {
                         std::memcpy(ep0_buf, desc_ptr, tx);
                         setup_len -= tx;
@@ -200,6 +200,7 @@ static void usb1_device_service_events() {
                         R8_UEP0_T_LEN = 0;
                         R8_UEP0_CTRL = (R8_UEP0_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
                     }
+		}
             } else if (token == UIS_TOKEN_OUT) {
                 if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS &&
                     setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
