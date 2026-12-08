@@ -21,6 +21,9 @@ static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uin
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
 
+    // Start USB2 Device FIRST so Windows enumerates immediately
+    usb2_device_init(); // Male USB-A (PB12/PB13) -> PC
+
     platform_init_timer();
     parse_our_descriptor();
     set_mapping_from_config();
@@ -28,7 +31,6 @@ int main() {
     parse_our_descriptor();
     set_mapping_from_config();
 
-    usb2_device_init(); // Male USB-A (PB12/PB13) -> PC
     usb1_host_init();   // Female USB-A (PB10/PB11) -> Keyboard/Mouse
 
     uint64_t last_sof_us = get_time();
