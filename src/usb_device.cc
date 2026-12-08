@@ -75,14 +75,6 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     return false;
 }
 
-void usb2_device_poll() {
-    usb1_device_service_events();
-    if (need_to_persist_config) {
-        need_to_persist_config = false;
-        persist_config_return_code = persist_config();
-    }
-}
-
 static void usb1_device_service_events() {
     uint8_t int_fg = R8_USB_INT_FG;
     uint8_t int_st = R8_USB_INT_ST;
@@ -237,3 +229,13 @@ static void usb1_device_service_events() {
         R8_USB_INT_FG = int_fg;
     }
 }
+
+
+void usb2_device_poll() {
+    usb1_device_service_events();
+    if (need_to_persist_config) {
+        need_to_persist_config = false;
+        persist_config_return_code = persist_config();
+    }
+}
+
