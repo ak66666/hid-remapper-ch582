@@ -28,11 +28,14 @@ static uint16_t setup_index = 0;
 static const uint8_t* desc_ptr = nullptr;
 
 void usb2_device_init() {
-    // Route primary USB transceiver to PB10 (UD-) and PB11 (UD+)
     R16_PIN_ALTERNATE |= RB_PIN_USB_IE;
     GPIOB_ModeCfg(GPIO_Pin_10 | GPIO_Pin_11, GPIO_ModeIN_Floating);
 
+    // Reset USB SIE and clear FIFOs before configuring endpoints
+    R8_USB_CTRL = RB_UC_RESET_SIE | RB_UC_CLR_ALL;
+    DelayUs(10);
     R8_USB_CTRL = 0x00;
+
     R8_UEP4_1_MOD = RB_UEP1_TX_EN | RB_UEP1_RX_EN;
     R8_UEP2_3_MOD = RB_UEP2_TX_EN | RB_UEP3_TX_EN;
 
@@ -210,15 +213,19 @@ static void usb1_device_service_events() {
             } else if (token == UIS_TOKEN_IN) {
                 switch (setup_req) {
                     case USB_GET_DESCRIPTOR: {
-                        uint8_t len = (setup_len >= 64) ? 64 : setup_len;
-                        if (desc_ptr && len > 0) {
+                        if (desc_ptr && setup_len > 0) {
+                            uint8_t len = (setup_len >= 64) ? 64 : setup_len;
                             std::memcpy(ep0_buf, desc_ptr, len);
                             setup_len -= len;
                             desc_ptr += len;
+                            R8_UEP0_T_LEN = len;
+                            R8_UEP0_CTRL ^= RB_UEP_T_TOG;
+                            R8_UEP0_CTRL = (R8_UEP0_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
+                        } else {
+                            // All descriptor bytes sent; wait for host OUT status stage
+                            R8_UEP0_T_LEN = 0;
+                            R8_UEP0_CTRL = (R8_UEP0_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
                         }
-                        R8_UEP0_T_LEN = len;
-                        R8_UEP0_CTRL ^= RB_UEP_T_TOG;
-                        R8_UEP0_CTRL = (R8_UEP0_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
                         break;
                     }
                     case USB_SET_ADDRESS:
