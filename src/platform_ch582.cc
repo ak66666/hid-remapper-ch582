@@ -43,27 +43,24 @@ void my_mutex_exit(MutexId id) {
 }
 
 void do_persist_config(uint8_t* buffer) {
-    static persisted_blob_t blob;
-    blob.magic = CONFIG_MAGIC;
-    blob.size = PERSISTED_CONFIG_SIZE;
-    std::memcpy(blob.data, buffer, PERSISTED_CONFIG_SIZE);
-
-    uint32_t total_bytes = sizeof(blob.magic) + sizeof(blob.size) + PERSISTED_CONFIG_SIZE;
+    uint32_t header[2] = { CONFIG_MAGIC, PERSISTED_CONFIG_SIZE };
+    uint32_t total_bytes = sizeof(header) + PERSISTED_CONFIG_SIZE;
     uint32_t erase_len = (total_bytes + 255) & ~255U;
 
     PFIC_DisableAllIRQ();
     EEPROM_ERASE(CONFIG_EEPROM_OFFSET, erase_len);
-    EEPROM_WRITE(CONFIG_EEPROM_OFFSET, &blob, total_bytes);
+    EEPROM_WRITE(CONFIG_EEPROM_OFFSET, header, sizeof(header));
+    EEPROM_WRITE(CONFIG_EEPROM_OFFSET + sizeof(header), buffer, PERSISTED_CONFIG_SIZE);
     PFIC_EnableAllIRQ();
 }
 
 void platform_load_config() {
-    persisted_blob_t header;
-    EEPROM_READ(CONFIG_EEPROM_OFFSET, &header, sizeof(header.magic) + sizeof(header.size));
+    uint32_t header[2] = { 0, 0 };
+    EEPROM_READ(CONFIG_EEPROM_OFFSET, header, sizeof(header));
 
-    if (header.magic == CONFIG_MAGIC && header.size == PERSISTED_CONFIG_SIZE) {
-        static uint8_t cfg_buf[PERSISTED_CONFIG_SIZE];
-        EEPROM_READ(CONFIG_EEPROM_OFFSET + sizeof(header.magic) + sizeof(header.size), cfg_buf, PERSISTED_CONFIG_SIZE);
+    if (header[0] == CONFIG_MAGIC && header[1] == PERSISTED_CONFIG_SIZE) {
+        uint8_t cfg_buf[PERSISTED_CONFIG_SIZE];
+        EEPROM_READ(CONFIG_EEPROM_OFFSET + sizeof(header), cfg_buf, PERSISTED_CONFIG_SIZE);
         load_config(cfg_buf);
     }
 }

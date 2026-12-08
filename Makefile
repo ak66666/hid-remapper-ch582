@@ -18,7 +18,7 @@ INCLUDES = \
 	-I$(SDK_DIR)/StdPeriphDriver/inc \
 	-I$(SDK_DIR)/RVMSIS
 
-DEFS = -DCH58x -DPERSISTED_CONFIG_SIZE=4096
+DEFS = -DCH58x -DPERSISTED_CONFIG_SIZE=2048
 
 CFLAGS = $(MCU_FLAGS) $(INCLUDES) $(DEFS) -Os -Wall -include stddef.h -Wno-attributes
 CXXFLAGS = $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti
@@ -27,7 +27,8 @@ ASFLAGS = $(MCU_FLAGS) -x assembler-with-cpp
 LDFLAGS = $(MCU_FLAGS) -T$(SDK_DIR)/Ld/Link.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(TARGET).map -L$(SDK_DIR)/StdPeriphDriver -lISP583
 
 ASM_SRCS = $(SDK_DIR)/Startup/startup_CH583.S
-C_SRCS = $(wildcard $(SDK_DIR)/StdPeriphDriver/*.c)
+ALL_C_SRCS = $(wildcard $(SDK_DIR)/StdPeriphDriver/*.c)
+C_SRCS = $(filter-out $(SDK_DIR)/StdPeriphDriver/CH58x_usb%.c, $(ALL_C_SRCS))
 
 ALL_REMAPPER_SRCS := $(shell grep -RL -E 'hardware/|pico/|tusb\.h|host/usbh\.h' $(REMAPPER_DIR) --include='*.cc')
 REMAPPER_SRCS := $(filter-out $(REMAPPER_DIR)/main.cc $(REMAPPER_DIR)/out_report.cc $(REMAPPER_DIR)/usb_descriptors.cc $(REMAPPER_DIR)/app_driver.cc $(REMAPPER_DIR)/xbox.cc, $(ALL_REMAPPER_SRCS))
