@@ -1,4 +1,4 @@
-#include <cstring>
+ #include <cstring>
 
 #include "usb_device.h"
 #include "usb_descriptors.h"
@@ -28,6 +28,12 @@ static uint16_t setup_index = 0;
 static const uint8_t* desc_ptr = nullptr;
 
 void usb2_device_init() {
+    // 1. Enable USB2 peripheral clock (gated off by default on CH582F!)
+    sys_safe_access_enable();
+    R8_SLP_CLK_OFF1 &= ~RB_SLP_CLK_USB2;
+    sys_safe_access_disable();
+
+    // 2. Route USB2 transceiver to PB12 (U2D-) and PB13 (U2D+)
     R16_PIN_ALTERNATE |= RB_PIN_USB2_IE;
     GPIOB_ModeCfg(GPIO_Pin_12 | GPIO_Pin_13, GPIO_ModeIN_Floating);
 
@@ -46,6 +52,7 @@ void usb2_device_init() {
     R8_U2EP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
 
     R8_USB2_DEV_AD = 0x00;
+    // Enable USB2 Device mode + internal 1.5k pull-up on PB13 (U2D+)
     R8_USB2_CTRL = RB_UC_DEV_PU_EN | RB_UC_INT_BUSY | RB_UC_DMA_EN;
     R8_U2DEV_CTRL = RB_UD_PD_DIS | RB_UD_PORT_EN;
     R8_USB2_INT_FG = 0xFF;
@@ -53,6 +60,7 @@ void usb2_device_init() {
 
     PFIC_EnableIRQ(USB2_IRQn);
 }
+
 
 bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     if (len > 64) return false;
@@ -158,7 +166,12 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                             R8_U2EP0_T_LEN = 0;
                             R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                             break;
-                        case USB_SET_CONFIGURATION:
+                         case USB_SET_CONFIGURATION:
+                            ep1_busy = false;
+                            ep2_busy = false;
+                            R8_U2EP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+                            R8_U2EP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+                            R8_U2EP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
                             R8_U2EP0_T_LEN = 0;
                             R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                             break;
