@@ -18,7 +18,8 @@ INCLUDES = \
 	-I$(SDK_DIR)/StdPeriphDriver/inc \
 	-I$(SDK_DIR)/RVMSIS
 
-DEFS = -DCH58x -DPERSISTED_CONFIG_SIZE=2048
+DEFS = -DCH58x -DPERSISTED_CONFIG_SIZE=1024
+
 
 CFLAGS = $(MCU_FLAGS) $(INCLUDES) $(DEFS) -Os -Wall -include stddef.h -Wno-attributes
 CXXFLAGS = $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti

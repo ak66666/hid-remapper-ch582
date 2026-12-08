@@ -25,6 +25,7 @@ int main() {
     usb2_device_init();
     platform_init_timer();
 
+    our_descriptor_number = 1;
     parse_our_descriptor();
     set_mapping_from_config();
     platform_load_config();
