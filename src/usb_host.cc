@@ -47,18 +47,21 @@ static HostState host_state = HostState::DISCONNECTED;
 static uint64_t state_timer = 0;
 
 void usb1_host_init() {
-    // Enable USB2 peripheral clock (gated off by default on CH582F)
+    // 1. Enable USB2 peripheral clock (gated off by default on CH582F)
     sys_safe_access_enable();
     R8_SLP_CLK_OFF1 &= ~RB_SLP_CLK_USB2;
     sys_safe_access_disable();
 
-    // Route USB2 transceiver to PB12 (U2D-) and PB13 (U2D+)
-    R16_PIN_ALTERNATE |= RB_PIN_USB2_IE;
+    // 2. Enable USB2 analog transceiver on PB12/PB13 (with Device D+ pull-up OFF)
+    R16_PIN_ANALOG_IE = (R16_PIN_ANALOG_IE | RB_PIN_USB2_IE) & ~RB_PIN_USB2_DP_PU;
     GPIOB_ModeCfg(GPIO_Pin_12 | GPIO_Pin_13, GPIO_ModeIN_Floating);
 
-    // Configure USB2 peripheral as Host
+    // 3. Reset USB2 SIE and configure as Host
+    R8_USB2_CTRL = RB_UC_RESET_SIE | RB_UC_CLR_ALL;
+    DelayUs(10);
     R8_USB2_CTRL = RB_UC_HOST_MODE | RB_UC_INT_BUSY | RB_UC_DMA_EN;
     R8_USB2_DEV_AD = 0x00;
+
     R8_U2H_EP_MOD = RB_UH_EP_TX_EN | RB_UH_EP_RX_EN;
     R16_U2H_RX_DMA = (uint16_t)(uint32_t)host_rx_buf;
     R16_U2H_TX_DMA = (uint16_t)(uint32_t)host_tx_buf;
