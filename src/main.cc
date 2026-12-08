@@ -17,25 +17,42 @@ void platform_load_config();
 static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uint8_t len) {
     return usb2_send_report(interface, report_with_id, len);
 }
-extern "C" {
-#include "CH58x_common.h"
-}
 
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
 
-    // Enable USB2 clock & internal 1.5k pull-up on PB13 (U2D+)
-    sys_safe_access_enable();
-    R8_SLP_CLK_OFF1 &= ~RB_SLP_CLK_USB2;
-    sys_safe_access_disable();
+    // Start USB2 Device FIRST so Windows enumerates immediately
+    usb2_device_init(); // Male USB-A (PB12/PB13) -> PC
 
-    R16_PIN_ALTERNATE |= RB_PIN_USB2_IE;
-    GPIOB_ModeCfg(GPIO_Pin_12 | GPIO_Pin_13, GPIO_ModeIN_Floating);
+    platform_init_timer();
+    parse_our_descriptor();
+    set_mapping_from_config();
+    platform_load_config();
+    parse_our_descriptor();
+    set_mapping_from_config();
 
-    R8_USB2_CTRL = RB_UC_DEV_PU_EN | RB_UC_INT_BUSY | RB_UC_DMA_EN;
-    R8_U2DEV_CTRL = RB_UD_PD_DIS | RB_UD_PORT_EN;
+    usb1_host_init();   // Female USB-A (PB10/PB11) -> Keyboard/Mouse
+
+    uint64_t last_sof_us = get_time();
 
     while (1) {
-        DelayMs(100);
+        usb1_host_task();
+        usb2_device_poll();
+
+        uint64_t now = get_time();
+        if (now - last_sof_us >= 1000) {
+            last_sof_us = now;
+            sof_callback();
+        }
+
+        bool new_report = false;
+        bool tick = false;
+        read_report(&new_report, &tick);
+        if (new_report || tick) {
+            process_mapping(tick);
+        }
+
+        send_report(do_send_report);
+        send_monitor_report(do_send_report);
     }
 }

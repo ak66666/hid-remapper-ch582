@@ -1,4 +1,4 @@
- #include <cstring>
+#include <cstring>
 
 #include "usb_device.h"
 #include "usb_descriptors.h"
@@ -28,39 +28,32 @@ static uint16_t setup_index = 0;
 static const uint8_t* desc_ptr = nullptr;
 
 void usb2_device_init() {
-    // 1. Enable USB2 peripheral clock (gated off by default on CH582F!)
-    sys_safe_access_enable();
-    R8_SLP_CLK_OFF1 &= ~RB_SLP_CLK_USB2;
-    sys_safe_access_disable();
+    // Route primary USB transceiver to PB10 (UD-) and PB11 (UD+)
+    R16_PIN_ALTERNATE |= RB_PIN_USB_IE;
+    GPIOB_ModeCfg(GPIO_Pin_10 | GPIO_Pin_11, GPIO_ModeIN_Floating);
 
-    // 2. Route USB2 transceiver to PB12 (U2D-) and PB13 (U2D+)
-    R16_PIN_ALTERNATE |= RB_PIN_USB2_IE;
-    GPIOB_ModeCfg(GPIO_Pin_12 | GPIO_Pin_13, GPIO_ModeIN_Floating);
+    R8_USB_CTRL = 0x00;
+    R8_UEP4_1_MOD = RB_UEP1_TX_EN | RB_UEP1_RX_EN;
+    R8_UEP2_3_MOD = RB_UEP2_TX_EN | RB_UEP3_TX_EN;
 
-    R8_USB2_CTRL = 0x00;
-    R8_U2EP4_1_MOD = RB_UEP1_TX_EN | RB_UEP1_RX_EN;
-    R8_U2EP2_3_MOD = RB_UEP2_TX_EN | RB_UEP3_TX_EN;
+    R16_UEP0_DMA = (uint16_t)(uint32_t)ep0_buf;
+    R16_UEP1_DMA = (uint16_t)(uint32_t)ep1_buf;
+    R16_UEP2_DMA = (uint16_t)(uint32_t)ep2_buf;
+    R16_UEP3_DMA = (uint16_t)(uint32_t)ep3_buf;
 
-    R16_U2EP0_DMA = (uint16_t)(uint32_t)ep0_buf;
-    R16_U2EP1_DMA = (uint16_t)(uint32_t)ep1_buf;
-    R16_U2EP2_DMA = (uint16_t)(uint32_t)ep2_buf;
-    R16_U2EP3_DMA = (uint16_t)(uint32_t)ep3_buf;
+    R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
+    R8_UEP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+    R8_UEP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+    R8_UEP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
 
-    R8_U2EP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
-    R8_U2EP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-    R8_U2EP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-    R8_U2EP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+    R8_USB_DEV_AD = 0x00;
+    R8_USB_CTRL = RB_UC_DEV_PU_EN | RB_UC_INT_BUSY | RB_UC_DMA_EN;
+    R8_UDEV_CTRL = RB_UD_PD_DIS | RB_UD_PORT_EN;
+    R8_USB_INT_FG = 0xFF;
+    R8_USB_INT_EN = RB_UIE_SUSPEND | RB_UIE_TRANSFER | RB_UIE_BUS_RST;
 
-    R8_USB2_DEV_AD = 0x00;
-    // Enable USB2 Device mode + internal 1.5k pull-up on PB13 (U2D+)
-    R8_USB2_CTRL = RB_UC_DEV_PU_EN | RB_UC_INT_BUSY | RB_UC_DMA_EN;
-    R8_U2DEV_CTRL = RB_UD_PD_DIS | RB_UD_PORT_EN;
-    R8_USB2_INT_FG = 0xFF;
-    R8_USB2_INT_EN = RB_UIE_SUSPEND | RB_UIE_TRANSFER | RB_UIE_BUS_RST;
-
-    PFIC_EnableIRQ(USB2_IRQn);
+    PFIC_EnableIRQ(USB_IRQn);
 }
-
 
 bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     if (len > 64) return false;
@@ -69,15 +62,15 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
         if (ep1_busy) return false;
         ep1_busy = true;
         std::memcpy(ep1_buf + 64, report, len);
-        R8_U2EP1_T_LEN = len;
-        R8_U2EP1_CTRL = (R8_U2EP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
+        R8_UEP1_T_LEN = len;
+        R8_UEP1_CTRL = (R8_UEP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
         return true;
     } else if (interface == ITF_NUM_HID_EXTRA) {
         if (ep2_busy) return false;
         ep2_busy = true;
         std::memcpy(ep2_buf, report, len);
-        R8_U2EP2_T_LEN = len;
-        R8_U2EP2_CTRL = (R8_U2EP2_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
+        R8_UEP2_T_LEN = len;
+        R8_UEP2_CTRL = (R8_UEP2_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
         return true;
     }
     return false;
@@ -89,9 +82,10 @@ void usb2_device_poll() {
         persist_config_return_code = persist_config();
     }
 }
-extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
-    uint8_t int_fg = R8_USB2_INT_FG;
-    uint8_t int_st = R8_USB2_INT_ST;
+
+extern "C" __attribute__((interrupt("machine"))) void USB_IRQHandler(void) {
+    uint8_t int_fg = R8_USB_INT_FG;
+    uint8_t int_st = R8_USB_INT_ST;
 
     if (int_fg & RB_UIF_TRANSFER) {
         uint8_t token = int_st & MASK_UIS_TOKEN;
@@ -146,7 +140,7 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                             }
 
                             if (desc_ptr == nullptr) {
-                                R8_U2EP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
+                                R8_UEP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
                                 break;
                             }
 
@@ -157,26 +151,26 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                                 setup_len -= tx;
                                 desc_ptr += tx;
                             }
-                            R8_U2EP0_T_LEN = tx;
-                            R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                            R8_UEP0_T_LEN = tx;
+                            R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                             break;
                         }
                         case USB_SET_ADDRESS:
                             dev_addr = setup_value & 0x7F;
-                            R8_U2EP0_T_LEN = 0;
-                            R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                            R8_UEP0_T_LEN = 0;
+                            R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                             break;
-                         case USB_SET_CONFIGURATION:
+                        case USB_SET_CONFIGURATION:
                             ep1_busy = false;
                             ep2_busy = false;
-                            R8_U2EP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-                            R8_U2EP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-                            R8_U2EP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-                            R8_U2EP0_T_LEN = 0;
-                            R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                            R8_UEP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+                            R8_UEP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+                            R8_UEP3_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+                            R8_UEP0_T_LEN = 0;
+                            R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                             break;
                         default:
-                            R8_U2EP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
+                            R8_UEP0_CTRL = UEP_R_RES_STALL | UEP_T_RES_STALL;
                             break;
                     }
                 } else if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS) {
@@ -186,19 +180,19 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                         uint16_t ret_len = handle_get_report1(report_id, resp, setup_len);
                         if (ret_len > 64) ret_len = 64;
                         std::memcpy(ep0_buf, resp, ret_len);
-                        R8_U2EP0_T_LEN = ret_len;
-                        R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                        R8_UEP0_T_LEN = ret_len;
+                        R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                     } else if (setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
-                        R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                        R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                     } else {
-                        R8_U2EP0_T_LEN = 0;
-                        R8_U2EP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                        R8_UEP0_T_LEN = 0;
+                        R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                     }
                 }
             } else if (token == UIS_TOKEN_IN) {
                 if (setup_req == USB_SET_ADDRESS) {
-                    R8_USB2_DEV_AD = (R8_USB2_DEV_AD & RB_UDA_GP_BIT) | dev_addr;
-                    R8_U2EP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
+                    R8_USB_DEV_AD = (R8_USB_DEV_AD & RB_UDA_GP_BIT) | dev_addr;
+                    R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
                 } else if (setup_req == USB_GET_DESCRIPTOR) {
                     uint8_t tx = (setup_len >= 64) ? 64 : setup_len;
                     if (desc_ptr && tx > 0) {
@@ -206,40 +200,40 @@ extern "C" __attribute__((interrupt("machine"))) void USB2_IRQHandler(void) {
                         setup_len -= tx;
                         desc_ptr += tx;
                     }
-                    R8_U2EP0_T_LEN = tx;
-                    R8_U2EP0_CTRL ^= RB_UEP_T_TOG;
-                    R8_U2EP0_CTRL = (R8_U2EP0_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
+                    R8_UEP0_T_LEN = tx;
+                    R8_UEP0_CTRL ^= RB_UEP_T_TOG;
+                    R8_UEP0_CTRL = (R8_UEP0_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
                 } else {
-                    R8_U2EP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
+                    R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
                 }
             } else if (token == UIS_TOKEN_OUT) {
                 if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS &&
                     setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
                     uint8_t report_id = setup_value & 0xFF;
-                    handle_set_report1(report_id, ep0_buf, R8_USB2_RX_LEN);
+                    handle_set_report1(report_id, ep0_buf, R8_USB_RX_LEN);
                 }
-                R8_U2EP0_T_LEN = 0;
-                R8_U2EP0_CTRL = RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                R8_UEP0_T_LEN = 0;
+                R8_UEP0_CTRL = RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             }
         } else if (ep == 1 && token == UIS_TOKEN_IN) {
             ep1_busy = false;
-            R8_U2EP1_CTRL = (R8_U2EP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
+            R8_UEP1_CTRL = (R8_UEP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
         } else if (ep == 2 && token == UIS_TOKEN_IN) {
             ep2_busy = false;
-            R8_U2EP2_CTRL = (R8_U2EP2_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
+            R8_UEP2_CTRL = (R8_UEP2_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
         }
-        R8_USB2_INT_FG = RB_UIF_TRANSFER;
+        R8_USB_INT_FG = RB_UIF_TRANSFER;
     } else if (int_fg & RB_UIF_BUS_RST) {
-        R8_USB2_DEV_AD = 0;
+        R8_USB_DEV_AD = 0;
         ep1_busy = false;
         ep2_busy = false;
-        R8_U2EP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
-        R8_U2EP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-        R8_U2EP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
-        R8_USB2_INT_FG = RB_UIF_BUS_RST;
+        R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
+        R8_UEP1_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+        R8_UEP2_CTRL = UEP_T_RES_NAK | RB_UEP_AUTO_TOG;
+        R8_USB_INT_FG = RB_UIF_BUS_RST;
     } else if (int_fg & RB_UIF_SUSPEND) {
-        R8_USB2_INT_FG = RB_UIF_SUSPEND;
+        R8_USB_INT_FG = RB_UIF_SUSPEND;
     } else {
-        R8_USB2_INT_FG = int_fg;
+        R8_USB_INT_FG = int_fg;
     }
 }
