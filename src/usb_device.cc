@@ -54,8 +54,6 @@ void usb2_device_init() {
     R8_USB_INT_FG = 0xFF;
     R8_UDEV_CTRL = RB_UD_PD_DIS | RB_UD_PORT_EN;
     R8_USB_INT_EN = RB_UIE_SUSPEND | RB_UIE_BUS_RST | RB_UIE_TRANSFER;
-
-    PFIC_EnableIRQ(USB_IRQn);
 }
 
 bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
@@ -315,11 +313,8 @@ static void usb1_device_service_events() {
     }
 }
 
-extern "C" __INTERRUPT void USB_IRQHandler(void) {
-    usb1_device_service_events();
-}
-
 void usb2_device_poll() {
+    usb1_device_service_events();
     if (need_to_persist_config) {
         need_to_persist_config = false;
         persist_config_return_code = persist_config();

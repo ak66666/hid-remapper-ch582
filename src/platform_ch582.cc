@@ -157,3 +157,15 @@ void set_gpio_inout_masks(uint32_t in_mask, uint32_t out_mask) {
     (void)in_mask;
     (void)out_mask;
 }
+
+extern "C" void* _sbrk(ptrdiff_t incr) {
+    extern char _end;
+    static char* heap_end = &_end;
+    char* prev = heap_end;
+    // Allow heap up to 0x20007C00 (reserving 1 KB at top of 32 KB SRAM for stack)
+    if (reinterpret_cast<uintptr_t>(heap_end + incr) > 0x20007C00UL) {
+        return reinterpret_cast<void*>(-1);
+    }
+    heap_end += incr;
+    return prev;
+}
