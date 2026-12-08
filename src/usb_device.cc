@@ -112,11 +112,21 @@ static void usb1_device_service_events() {
                 case UIS_TOKEN_OUT: {
                     len = R8_USB_RX_LEN;
                     if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS &&
-                        setup_index == ITF_NUM_WEBHID && setup_req == 0x09) {
-                        handle_set_report1(setup_value & 0xFF, ep0_buf, len);
+                        setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
+                        uint8_t report_id = setup_value & 0xFF;
+                        // Windows includes the 1-byte Report ID prefix when len == 33
+                        if (len == 33 && ep0_buf[0] == report_id) {
+                            handle_set_report1(report_id, ep0_buf + 1, 32);
+                        } else {
+                            handle_set_report1(report_id, ep0_buf, len);
+                        }
+                        // Arm 0-byte DATA1 IN for Control Write Status Stage
+                        R8_UEP0_T_LEN = 0;
+                        R8_UEP0_CTRL = RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                    } else {
+                        R8_UEP0_T_LEN = 0;
+                        R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
                     }
-                    R8_UEP0_T_LEN = 0;
-                    R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
                     break;
                 }
                 case UIS_TOKEN_IN | 1:
@@ -175,14 +185,20 @@ static void usb1_device_service_events() {
                             ep0_buf[0] = (setup_index < ITF_NUM_TOTAL) ? report_proto[setup_index] : 1;
                             len = 1;
                             break;
-                        case 0x01: {
+                        case 0x01: { // GET_REPORT (WebHID Feature Report)
                             if (setup_index == ITF_NUM_WEBHID) {
+                                uint8_t report_id = setup_value & 0xFF;
                                 uint8_t resp[64] = {0};
-                                uint16_t ret_len = handle_get_report1(setup_value & 0xFF, resp, setup_len);
-                                if (ret_len > 64) ret_len = 64;
-                                std::memcpy(ep0_buf, resp, ret_len);
-                                setup_len = ret_len;
-                                len = ret_len;
+                                uint16_t ret_len = handle_get_report1(report_id, resp, 32);
+                                if (ret_len > 32) ret_len = 32;
+                                if (setup_len >= 33) {
+                                    ep0_buf[0] = report_id;
+                                    std::memcpy(ep0_buf + 1, resp, ret_len);
+                                    setup_len = ret_len + 1;
+                                } else {
+                                    std::memcpy(ep0_buf, resp, ret_len);
+                                    setup_len = ret_len;
+                                }
                             } else {
                                 errflag = 0xFF;
                             }
