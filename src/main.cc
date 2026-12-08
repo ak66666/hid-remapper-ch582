@@ -21,38 +21,10 @@ static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uin
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
 
-    // Start USB2 Device FIRST so Windows enumerates immediately
-    usb2_device_init(); // Male USB-A (PB12/PB13) -> PC
-
+    usb2_device_init(); // Male USB-A (PB10/PB11) -> PC
     platform_init_timer();
-    parse_our_descriptor();
-    set_mapping_from_config();
-    platform_load_config();
-    parse_our_descriptor();
-    set_mapping_from_config();
-
-    usb1_host_init();   // Female USB-A (PB10/PB11) -> Keyboard/Mouse
-
-    uint64_t last_sof_us = get_time();
 
     while (1) {
-        usb1_host_task();
         usb2_device_poll();
-
-        uint64_t now = get_time();
-        if (now - last_sof_us >= 1000) {
-            last_sof_us = now;
-            sof_callback();
-        }
-
-        bool new_report = false;
-        bool tick = false;
-        read_report(&new_report, &tick);
-        if (new_report || tick) {
-            process_mapping(tick);
-        }
-
-        send_report(do_send_report);
-        send_monitor_report(do_send_report);
     }
 }
