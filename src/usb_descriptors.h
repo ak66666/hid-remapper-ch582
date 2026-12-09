@@ -5,9 +5,8 @@
 #include "our_descriptor.h"
 #include "globals.h"
 
-// Exact 2-interface layout matching upstream jfedor2/hid-remapper
 enum {
-    ITF_NUM_HID_MAIN = 0, // Keyboard + Mouse + Consumer Control (our_descriptors)
+    ITF_NUM_HID_MAIN = 0, // Keyboard + Mouse + Consumer Control
     ITF_NUM_WEBHID = 1,   // Config (Report ID 100) + Monitor (Report ID 101)
     ITF_NUM_TOTAL = 2
 };
@@ -26,14 +25,13 @@ static const uint8_t USB2_DeviceDescriptor[] = {
     0x40,       // bMaxPacketSize0 (64 bytes)
     0xFE, 0xCA, // idVendor  (0xCAFE)
     0x02, 0x00, // idProduct (0x0002)
-    0x03, 0x01, // bcdDevice 1.03 (forces fresh Windows descriptor read)
+    0x04, 0x01, // bcdDevice 1.04
     0x01,       // iManufacturer
     0x02,       // iProduct
     0x03,       // iSerialNumber
     0x01        // bNumConfigurations
 };
 
-// Total Configuration Descriptor size: 9 + (9+9+7+7) + (9+9+7) = 66 bytes
 static constexpr uint16_t CONFIG_DESC_TOTAL_LEN = 66;
 
 static inline const uint8_t* get_usb2_config_descriptor(uint16_t* out_len) {
