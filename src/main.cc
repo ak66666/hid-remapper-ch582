@@ -22,13 +22,20 @@ int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
 
     our_descriptor_number = 2;
-    platform_init_timer();
-    platform_load_config();
-    our_descriptor_number = 2;
-    parse_our_descriptor();
-    set_mapping_from_config();
-
     usb2_device_init();
+    platform_init_timer();
+
+    // Stage 1 (0.0s - 1.0s): Pure USB enumeration (proves USB2_DeviceInit works)
+    uint64_t t0 = get_time();
+    while (get_time() - t0 < 1000000) {
+        usb2_device_poll();
+    }
+
+    // Stage 2: parse_our_descriptor()
+    parse_our_descriptor();
+
+    // Stage 3: set_mapping_from_config()
+    set_mapping_from_config();
 
     uint64_t last_sof_us = get_time();
 
