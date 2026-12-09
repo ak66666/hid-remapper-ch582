@@ -111,16 +111,17 @@ static void usb1_device_service_events() {
                 }
                 case UIS_TOKEN_OUT: {
                     len = R8_USB_RX_LEN;
-                    if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS &&
-                        setup_index == ITF_NUM_WEBHID && setup_req == 0x09 /* SET_REPORT */) {
-                        uint8_t report_id = setup_value & 0xFF;
-                        // Windows includes the 1-byte Report ID prefix when len == 33
-                        if (len == 33 && ep0_buf[0] == report_id) {
-                            handle_set_report1(report_id, ep0_buf + 1, 32);
-                        } else {
-                            handle_set_report1(report_id, ep0_buf, len);
+                    if (setup_req == 0x09 /* SET_REPORT */) {
+                        if ((setup_type & USB_REQ_TYP_MASK) == USB_REQ_TYP_CLASS &&
+                            setup_index == ITF_NUM_WEBHID) {
+                            uint8_t report_id = setup_value & 0xFF;
+                            if (len == 33 && ep0_buf[0] == report_id) {
+                                handle_set_report1(report_id, ep0_buf + 1, 32);
+                            } else {
+                                handle_set_report1(report_id, ep0_buf, len);
+                            }
                         }
-                        // Arm 0-byte DATA1 IN for Control Write Status Stage
+                        // Arm 0-byte DATA1 IN for Control Write Status Stage on ANY interface
                         R8_UEP0_T_LEN = 0;
                         R8_UEP0_CTRL = RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                     } else {
