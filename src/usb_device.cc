@@ -237,13 +237,13 @@ static void usb1_device_service_events() {
                             case USB_DESCR_TYP_REPORT:
                                 if (setup_index == ITF_NUM_HID_MAIN) {
                                     desc_ptr = our_descriptors[our_descriptor_number].descriptor;
-                                    desc_len = our_descriptors[our_descriptor_number].descriptor_length;
+                                    len = our_descriptors[our_descriptor_number].descriptor_length;
                                 } else if (setup_index == ITF_NUM_HID_EXTRA) {
                                     desc_ptr = ExtraHID_ReportDescriptor;
-                                    desc_len = sizeof(ExtraHID_ReportDescriptor);
+                                    len = sizeof(ExtraHID_ReportDescriptor);
                                 } else if (setup_index == ITF_NUM_WEBHID) {
-                                    desc_ptr = WebHID_ReportDescriptor;
-                                    desc_len = sizeof(WebHID_ReportDescriptor);
+                                    desc_ptr = config_report_descriptor;
+                                    len = config_report_descriptor_length;
                                 } else {
                                     errflag = 0xFF;
                                 }
