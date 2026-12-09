@@ -305,15 +305,11 @@ static void usb1_device_service_events() {
                 if (setup_type & 0x80) {
                     len = (setup_len > DevEP0SIZE) ? DevEP0SIZE : setup_len;
                     setup_len -= len;
-                    R8_UEP0_T_LEN = len;
-                    R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
-                } else if (setup_req == 0x09 /* SET_REPORT */) {
-                    R8_UEP0_T_LEN = 0;
-                    R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_NAK;
                 } else {
-                    R8_UEP0_T_LEN = 0;
-                    R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                    len = 0;
                 }
+                R8_UEP0_T_LEN = len;
+                R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             }
             R8_USB_INT_FG = RB_UIF_TRANSFER;
         }
