@@ -228,7 +228,6 @@ static void usb1_device_service_events() {
                                 uint16_t cfg_len = 0;
                                 const uint8_t* cfg = get_usb2_config_descriptor(&cfg_len);
                                 if (setup_index == ITF_NUM_HID_MAIN) { desc_ptr = cfg + 18; desc_len = 9; }
-                                else if (setup_index == ITF_NUM_HID_EXTRA) { desc_ptr = cfg + 50; desc_len = 9; }
                                 else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 75; desc_len = 9; }
                                 else errflag = 0xFF;
                                 break;
@@ -237,9 +236,6 @@ static void usb1_device_service_events() {
                                 if (setup_index == ITF_NUM_HID_MAIN) {
                                     desc_ptr = our_descriptors[our_descriptor_number].descriptor;
                                     desc_len = our_descriptors[our_descriptor_number].descriptor_length;
-                                } else if (setup_index == ITF_NUM_HID_EXTRA) {
-                                    desc_ptr = ExtraHID_ReportDescriptor;
-                                    desc_len = sizeof(ExtraHID_ReportDescriptor);
                                 } else if (setup_index == ITF_NUM_WEBHID) {
                                     desc_ptr = config_report_descriptor;
                                     desc_len = config_report_descriptor_length;
