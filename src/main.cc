@@ -21,9 +21,10 @@ static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uin
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
 
-    our_descriptor_number = 1;
+    our_descriptor_number = 2;
     platform_init_timer();
     platform_load_config();
+    our_descriptor_number = 2;
     parse_our_descriptor();
     set_mapping_from_config();
 
