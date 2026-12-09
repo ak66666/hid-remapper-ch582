@@ -35,7 +35,8 @@ void usb2_device_init() {
     R8_USB_CTRL = 0x00;
 
     R8_UEP4_1_MOD = RB_UEP4_RX_EN | RB_UEP4_TX_EN | RB_UEP1_RX_EN | RB_UEP1_TX_EN;
-    R8_U2EP2_3_MOD = RB_UEP2_RX_EN | RB_UEP2_TX_EN | RB_UEP3_RX_EN | RB_UEP3_TX_EN;
+    R8_UEP2_3_MOD = RB_UEP2_RX_EN | RB_UEP2_TX_EN | RB_UEP3_RX_EN | RB_UEP3_TX_EN;
+
 
     R16_UEP0_DMA = (uint16_t)(uint32_t)ep0_buf;
     R16_UEP1_DMA = (uint16_t)(uint32_t)ep1_buf;
@@ -121,9 +122,7 @@ static void usb1_device_service_events() {
                                 handle_set_report1(report_id, ep0_buf, len);
                             }
                         }
-                        // Arm 0-byte DATA1 IN for Control Write Status Stage on ANY interface
-                        R8_UEP0_T_LEN = 0;
-                        R8_UEP0_CTRL = RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
+                        // Leave UEP0_CTRL as armed by RB_UIS_SETUP_ACT (0-byte DATA1 IN status stage follows)
                     } else {
                         R8_UEP0_T_LEN = 0;
                         R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
