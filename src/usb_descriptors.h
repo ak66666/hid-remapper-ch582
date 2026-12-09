@@ -60,7 +60,8 @@ static inline const uint8_t* get_usb2_config_descriptor(uint16_t* out_len) {
     static uint8_t cfg[CONFIG_DESC_TOTAL_LEN];
     uint16_t main_desc_len = our_descriptors[our_descriptor_number].descriptor_length;
     uint16_t extra_desc_len = sizeof(ExtraHID_ReportDescriptor);
-    uint16_t webhid_desc_len = sizeof(WebHID_ReportDescriptor);
+    uint16_t webhid_desc_len = config_report_descriptor_length;
+
 
 
     const uint8_t template_cfg[CONFIG_DESC_TOTAL_LEN] = {
