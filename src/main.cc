@@ -20,7 +20,6 @@ static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uin
 
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
-    __asm__ volatile("csrci 0x804, 0x04");
 
 
     // Set descriptor index BEFORE usb2_device_init() so Config & Report descriptor lengths always match!
@@ -45,12 +44,12 @@ int main() {
     usb2_device_poll();
     set_mapping_from_config();
 
-    usb1_host_init();
+//    usb1_host_init();
 
     uint64_t last_sof_us = get_time();
 
     while (1) {
-        usb1_host_task();
+//        usb1_host_task();
         usb2_device_poll();
 
         uint64_t now = get_time();
