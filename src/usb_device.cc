@@ -151,6 +151,7 @@ static void usb1_device_service_events() {
                 default:
                     break;
             }
+	    R8_USB_INT_FG = RB_UIF_TRANSFER;
         }
         if (int_st & RB_UIS_SETUP_ACT) {
             R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_NAK;
