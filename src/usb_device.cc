@@ -29,7 +29,9 @@ static uint16_t setup_len = 0;
 static uint16_t setup_index = 0;
 static const uint8_t* desc_ptr = nullptr;
 static uint8_t idle_value[ITF_NUM_TOTAL] = {0};
-static uint8_t report_proto[ITF_NUM_TOTAL] = {1, 1, 1};
+static uint8_t report_proto[ITF_NUM_TOTAL] = {1, 1};
+
+
 
 void usb2_device_init() {
     R8_USB_CTRL = 0x00;
