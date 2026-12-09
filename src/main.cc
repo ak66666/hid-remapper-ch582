@@ -20,6 +20,8 @@ static bool do_send_report(uint8_t interface, const uint8_t* report_with_id, uin
 
 int main() {
     SetSysClock(CLK_SOURCE_PLL_60MHz);
+    __asm__ volatile("csrci 0x804, 0x04");
+
 
     // Set descriptor index BEFORE usb2_device_init() so Config & Report descriptor lengths always match!
     our_descriptor_number = 1;
