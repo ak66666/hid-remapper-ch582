@@ -231,7 +231,7 @@ static void usb1_device_service_events() {
                                 uint16_t cfg_len = 0;
                                 const uint8_t* cfg = get_usb2_config_descriptor(&cfg_len);
                                 if (setup_index == ITF_NUM_HID_MAIN) { desc_ptr = cfg + 18; desc_len = 9; }
-                                else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 75; desc_len = 9; }
+				else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 50; desc_len = 9; }
                                 else errflag = 0xFF;
                                 break;
                             }
