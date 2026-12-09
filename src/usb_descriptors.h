@@ -52,12 +52,11 @@ static const uint8_t ExtraHID_ReportDescriptor[] = {
     0xC0              // End Collection
 };
 
-// WebHID Vendor Report Descriptor matching jfedor2/hid-remapper (Usage Page 0xFF00, Usage 0x20)
+// WebHID Vendor Report Descriptor matching jfedor2/hid-remapper (Report ID 0, 32-byte Feature)
 static const uint8_t WebHID_ReportDescriptor[] = {
     0x06, 0x00, 0xFF, // Usage Page (Vendor Defined 0xFF00)
     0x09, 0x20,       // Usage (0x20)
     0xA1, 0x01,       // Collection (Application)
-    0x85, 0x01,       //   Report ID (1)
     0x09, 0x21,       //   Usage (0x21)
     0x15, 0x00,       //   Logical Minimum (0)
     0x26, 0xFF, 0x00, //   Logical Maximum (255)
