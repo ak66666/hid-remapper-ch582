@@ -67,7 +67,7 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
         R8_UEP1_T_LEN = len;
         R8_UEP1_CTRL = (R8_UEP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_ACK;
         return true;
-    } else if (interface == ITF_NUM_HID_EXTRA) {
+    } else if (interface == ITF_NUM_WEBHID) {
         if (ep2_busy) return false;
         ep2_busy = true;
         std::memcpy(ep2_buf + 64, report, len);
@@ -77,6 +77,7 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     }
     return false;
 }
+
 
 static void usb1_device_service_events() {
     uint8_t len = 0;
