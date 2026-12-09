@@ -31,14 +31,11 @@ static const uint8_t* desc_ptr = nullptr;
 static uint8_t idle_value[ITF_NUM_TOTAL] = {0};
 static uint8_t report_proto[ITF_NUM_TOTAL] = {1, 1};
 
-
-
 void usb2_device_init() {
     R8_USB_CTRL = 0x00;
 
     R8_UEP4_1_MOD = RB_UEP4_RX_EN | RB_UEP4_TX_EN | RB_UEP1_RX_EN | RB_UEP1_TX_EN;
     R8_UEP2_3_MOD = RB_UEP2_RX_EN | RB_UEP2_TX_EN | RB_UEP3_RX_EN | RB_UEP3_TX_EN;
-
 
     R16_UEP0_DMA = (uint16_t)(uint32_t)ep0_buf;
     R16_UEP1_DMA = (uint16_t)(uint32_t)ep1_buf;
@@ -80,7 +77,6 @@ bool usb2_send_report(uint8_t interface, const uint8_t* report, uint16_t len) {
     return false;
 }
 
-
 static void usb1_device_service_events() {
     uint8_t len = 0;
     uint8_t errflag = 0;
@@ -88,8 +84,10 @@ static void usb1_device_service_events() {
     if (intflag == 0) return;
 
     if (intflag & RB_UIF_TRANSFER) {
-        if ((R8_USB_INT_ST & MASK_UIS_TOKEN) != MASK_UIS_TOKEN) {
-            switch (R8_USB_INT_ST & (MASK_UIS_TOKEN | MASK_UIS_ENDP)) {
+        uint8_t int_st = R8_USB_INT_ST;
+
+        if ((int_st & MASK_UIS_TOKEN) != MASK_UIS_TOKEN) {
+            switch (int_st & (MASK_UIS_TOKEN | MASK_UIS_ENDP)) {
                 case UIS_TOKEN_IN: {
                     switch (setup_req) {
                         case USB_GET_DESCRIPTOR:
@@ -125,7 +123,6 @@ static void usb1_device_service_events() {
                                 handle_set_report1(report_id, ep0_buf, len);
                             }
                         }
-                        // Leave UEP0_CTRL as armed by RB_UIS_SETUP_ACT (0-byte DATA1 IN status stage follows)
                     } else {
                         R8_UEP0_T_LEN = 0;
                         R8_UEP0_CTRL = UEP_R_RES_ACK | UEP_T_RES_NAK;
@@ -138,7 +135,7 @@ static void usb1_device_service_events() {
                     R8_UEP1_CTRL = (R8_UEP1_CTRL & ~MASK_UEP_T_RES) | UEP_T_RES_NAK;
                     break;
                 case UIS_TOKEN_OUT | 1:
-                    if (R8_USB_INT_ST & RB_UIS_TOG_OK) {
+                    if (int_st & RB_UIS_TOG_OK) {
                         R8_UEP1_CTRL ^= RB_UEP_R_TOG;
                     }
                     break;
@@ -154,10 +151,8 @@ static void usb1_device_service_events() {
                 default:
                     break;
             }
-            R8_USB_INT_FG = RB_UIF_TRANSFER;
         }
-
-        if (R8_USB_INT_ST & RB_UIS_SETUP_ACT) {
+        if (int_st & RB_UIS_SETUP_ACT) {
             R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_NAK;
             auto* setup = reinterpret_cast<USB_SETUP_REQ*>(ep0_buf);
             setup_len = setup->wLength;
@@ -188,7 +183,7 @@ static void usb1_device_service_events() {
                             ep0_buf[0] = (setup_index < ITF_NUM_TOTAL) ? report_proto[setup_index] : 1;
                             len = 1;
                             break;
-                        case 0x01: { // GET_REPORT (WebHID Feature Report)
+                        case 0x01: {
                             if (setup_index == ITF_NUM_WEBHID) {
                                 uint8_t report_id = setup_value & 0xFF;
                                 uint8_t resp[64] = {0};
@@ -231,7 +226,7 @@ static void usb1_device_service_events() {
                                 uint16_t cfg_len = 0;
                                 const uint8_t* cfg = get_usb2_config_descriptor(&cfg_len);
                                 if (setup_index == ITF_NUM_HID_MAIN) { desc_ptr = cfg + 18; desc_len = 9; }
-				else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 50; desc_len = 9; }
+                                else if (setup_index == ITF_NUM_WEBHID) { desc_ptr = cfg + 50; desc_len = 9; }
                                 else errflag = 0xFF;
                                 break;
                             }
@@ -297,6 +292,7 @@ static void usb1_device_service_events() {
                         break;
                 }
             }
+
             if (errflag == 0xFF) {
                 R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_STALL | UEP_T_RES_STALL;
             } else {
@@ -309,8 +305,9 @@ static void usb1_device_service_events() {
                 R8_UEP0_T_LEN = len;
                 R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
             }
-            R8_USB_INT_FG = RB_UIF_TRANSFER;
         }
+
+        R8_USB_INT_FG = RB_UIF_TRANSFER;
     } else if (intflag & RB_UIF_BUS_RST) {
         R8_USB_DEV_AD = 0;
         ep1_busy = false;
