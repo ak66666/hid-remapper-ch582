@@ -300,19 +300,16 @@ static void usb1_device_service_events() {
             }
             if (errflag == 0xFF) {
                 R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_STALL | UEP_T_RES_STALL;
-             } else {
+            } else {
                 if (setup_type & 0x80) {
-                    // Control IN: send DATA1 IN, and allow DATA1 OUT for status stage
                     len = (setup_len > DevEP0SIZE) ? DevEP0SIZE : setup_len;
                     setup_len -= len;
                     R8_UEP0_T_LEN = len;
                     R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
-                } else if (setup_len > 0) {
-                    // Control OUT with data stage (e.g. SET_REPORT): receive DATA1 OUT first, NAK IN until OUT finishes
+                } else if (setup_req == 0x09 /* SET_REPORT */) {
                     R8_UEP0_T_LEN = 0;
                     R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_NAK;
                 } else {
-                    // Control OUT with no data stage (e.g. SET_ADDRESS, SET_CONFIGURATION): send 0-byte DATA1 IN status
                     R8_UEP0_T_LEN = 0;
                     R8_UEP0_CTRL = RB_UEP_R_TOG | RB_UEP_T_TOG | UEP_R_RES_ACK | UEP_T_RES_ACK;
                 }
